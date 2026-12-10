@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ROBOT TRADING - Emile AI V8 REEL</title>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+body{font-family:Arial;margin:0;background:#0f172a;color:white;padding:10px}
+.header{background:#1e293b;padding:15px;border-radius:12px;text-align:center}
+.card{background:#1e293b;padding:15px;margin:10px 0;border-radius:12px}
+.btn{background:#16a34a;color:white;padding:12px;border:none;border-radius:10px;width:100%;cursor:pointer;font-weight:bold;margin:5px 0}
+.btn-blue{background:#2563eb;color:white;padding:12px;border:none;border-radius:10px;width:100%;cursor:pointer;font-weight:bold}
+.btn-red{background:#ef4444;color:white;padding:10px;border:none;border-radius:8px;cursor:pointer}
+.btn-grey{background:#475569;color:white;padding:10px;border:none;border-radius:8px;width:100%;cursor:pointer}
+.btn-small{padding:6px 10px;border:none;border-radius:6px;cursor:pointer;font-size:12px;font-weight:bold;margin:2px}
+input,select{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:1px solid #334155;background:#0f172a;color:white;box-sizing:border-box}
+#chart{width:100%;height:420px;background:#0f172a;border-radius:10px;overflow:hidden}
+.signal{padding:10px;border-radius:10px;margin:8px 0;font-size:14px;line-height:1.6}
+.buy{background:#14532d;border:1px solid #16a34a}
+.sell{background:#7f1d1d;border:1px solid #ef4444}
+.wait{background:#334155}
+.warn{background:#451a03;border:1px solid #f59e0b;padding:10px;border-radius:10px;font-size:12px;line-height:1.6}
+.kpi{display:flex;gap:8px;flex-wrap:wrap}
+.kpi div{flex:1;min-width:100px;background:#0f172a;padding:10px;border-radius:10px;text-align:center;font-size:12px}
+.kpi b{font-size:18px;display:block}
+.paire-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:8px 0}
+.paire-btn{background:#0f172a;color:white;border:2px solid #334155;padding:12px 5px;border-radius:10px;cursor:pointer;font-weight:bold;font-size:13px}
+.paire-btn.active{background:#16a34a;border-color:#16a34a}
+.tf-grid{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin:8px 0}
+.tf-btn{background:#0f172a;color:white;border:2px solid #334155;padding:10px;border-radius:10px;cursor:pointer;font-weight:bold}
+.tf-btn.active{background:#2563eb;border-color:#2563eb}
+.type-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.type-btn{background:#0f172a;color:white;border:2px solid #334155;padding:10px;border-radius:10px;cursor:pointer;font-weight:bold;font-size:13px}
+.type-btn.active{background:#f59e0b;border-color:#f59e0b;color:black}
+.live-dot{display:inline-block;width:10px;height:10px;background:#ef4444;border-radius:50%;margin-right:5px}
+.live-dot.on{background:#22c55e;animation:clignote 1s infinite}
+@keyframes clignote{0%{opacity:1}50%{opacity:0.3}100%{opacity:1}}
+.journal-item{background:#0f172a;padding:10px;border-radius:10px;margin-bottom:8px;font-size:13px;line-height:1.6;border-left:4px solid #334155}
+.journal-item.gagne{border-left-color:#16a34a}
+.journal-item.perdu{border-left-color:#ef4444}
+.journal-item.encours{border-left-color:#f59e0b}
+.prix-live{font-size:28px;font-weight:bold;text-align:center;color:#22c55e}
+.prix-live.rouge{color:#ef4444}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h2>🤖 ROBOT TRADING - EMILE AI V8 REEL</h2>
+  <p>Vrai marché Deriv • Bougies qui bougent chaque seconde</p>
+  <p><span class="live-dot" id="liveDot"></span> <span id="statusTexte">Arrêté</span></p>
+  <div class="prix-live" id="prixLive">--</div>
+  <p id="prixInfo" style="font-size:12px;color:#94a3b8;">Prix en direct</p>
+</div>
+
+<div class="card warn">⚠️ Pour le <b>VRAI</b> marché, il faut ton Token Deriv DÉMO. Sans Token, utilise le TEST.</div>
+
+<div class="card">
+  <h3>🔐 1. Deriv - Pour le VRAI graphique</h3>
+  <input id="derivToken" type="password" placeholder="Colle ton Token Deriv DÉMO ici">
+  <label><input type="checkbox" onchange="document.getElementById('derivToken').type=this.checked?'text':'password'"> 👁️ Voir le token</label>
+  <select id="compteType"><option value="demo">Compte DÉMO</option><option value="real">Compte RÉEL</option></select>
+  <button class="btn" onclick="connecterDeriv()">🔗 Connecter à Deriv</button>
+  <p id="infoCompte" style="font-size:13px;"></p>
+  <button class="btn-blue" onclick="ouvrirDeriv()">📈 Ouvrir Deriv</button>
+</div>
+
+<div class="card" style="border:2px solid #16a34a;">
+  <h3>📊 2. Choisis ta paire</h3>
+  <p>Paire : <b id="paireActive" style="color:#22c55e;">EUR/USD</b></p>
+  <div class="paire-grid">
+    <button class="paire-btn active" id="btn_frxEURUSD" onclick="choisirPaire('frxEURUSD','EUR/USD')">EUR/USD</button>
+    <button class="paire-btn" id="btn_frxGBPUSD" onclick="choisirPaire('frxGBPUSD','GBP/USD')">GBP/USD</button>
+    <button class="paire-btn" id="btn_frxUSDJPY" onclick="choisirPaire('frxUSDJPY','USD/JPY')">USD/JPY</button>
+    <button class="paire-btn" id="btn_frxXAUUSD" onclick="choisirPaire('frxXAUUSD','OR / GOLD')">🥇 OR</button>
+    <button class="paire-btn" id="btn_R_75" onclick="choisirPaire('R_75','Vol 75')">📈 Vol 75</button>
+    <button class="paire-btn" id="btn_R_100" onclick="choisirPaire('R_100','Vol 100')">📈 Vol 100</button>
+    <button class="paire-btn" id="btn_BOOM1000" onclick="choisirPaire('BOOM1000','Boom 1000')">💥 Boom 1000</button>
+    <button class="paire-btn" id="btn_CRASH1000" onclick="choisirPaire('CRASH1000','Crash 1000')">💥 Crash 1000</button>
+    <button class="paire-btn" id="btn_frxAUDUSD" onclick="choisirPaire('frxAUDUSD','AUD/USD')">AUD/USD</button>
+  </div>
+  <h3>⏰ Timeframe</h3>
+  <div class="tf-grid">
+    <button class="tf-btn" id="tf_60" onclick="choisirTF(60,'M1')">M1</button>
+    <button class="tf-btn active" id="tf_300" onclick="choisirTF(300,'M5')">M5</button>
+    <button class="tf-btn" id="tf_900" onclick="choisirTF(900,'M15')">M15</button>
+    <button class="tf-btn" id="tf_3600" onclick="choisirTF(3600,'H1')">H1</button>
+  </div>
+  <h3>📈 Type de graphique</h3>
+  <div class="type-grid">
+    <button class="type-btn active" id="type_bougie" onclick="choisirTypeGraphique('bougie')">🕯️ Bougies japonaises</button>
+    <button class="type-btn" id="type_ligne" onclick="choisirTypeGraphique('ligne')">📈 Ligne</button>
+    <button class="type-btn" id="type_mixte" onclick="choisirTypeGraphique('mixte')">🕯️+📈 Bougies + Ligne</button>
+    <button class="type-btn" id="type_zone" onclick="choisirTypeGraphique('zone')">🌊 Zone</button>
+  </div>
+  <label>💰 Solde :</label><input id="soldeManuel" type="number" value="100">
+  <label>⚠️ Risque :</label><select id="risquePct"><option value="0.01">1% - Prudent</option><option value="0.02" selected>2% - Normal</option><option value="0.05">5% - Dangereux</option></select>
+  <label><input type="checkbox" id="alerteAuto" checked> 🔔 Alerte auto</label>
+  <button class="btn" onclick="lancerReel()">🟢 LANCER LE VRAI GRAPHIQUE RÉEL</button>
+  <button class="btn-blue" onclick="genererDonneesTest()">🧪 LANCER LE TEST (Faux prix)</button>
+  <button class="btn-red" onclick="arreterTout()">⏹️ ARRÊTER</button>
+  <p id="msgTest" style="font-size:12px;color:#94a3b8;"></p>
+</div>
+
+<div class="card">
+  <h3>📈 Graphique - <span id="titreGraphique">EUR/USD - M5 - Bougies japonaises</span></h3>
+  <div id="chart"></div>
+  <p style="font-size:12px;">En RÉEL, la dernière bougie bouge à chaque seconde avec le vrai prix Deriv.</p>
+</div>
+
+<div class="card">
+  <div class="kpi"><div>Score<b id="kpiScore">-</b></div><div>Tendance<b id="kpiTendance">-</b></div><div>Confiance<b id="kpiConfiance">-</b></div></div>
+  <h3>🧠 Analyse</h3><div id="analyseResult">En attente...</div>
+</div>
+<div class="card"><h3>🎯 Dernier Signal</h3><div id="dernierSignal"><p>Aucun signal.</p></div></div>
+<div class="card" style="border:2px solid #f59e0b;">
+  <h3>📓 Journal</h3>
+  <div class="kpi"><div>Total<b id="statTotal">0</b></div><div>Gagnés<b id="statGagnes">0</b></div><div>Perdus<b id="statPerdus">0</b></div><div>Taux<b id="statTaux">0%</b></div></div>
+  <div id="listeJournal"><p>Aucun trade.</p></div>
+  <button class="btn-red" onclick="effacerJournal()">🗑️ Effacer journal</button>
+  <button class="btn-blue" onclick="exporterJournal()">💾 Télécharger journal</button>
+</div>
+
+<script>
+let chart=null, candleSeries=null, lineSeries=null, ws=null, candles=[], symboleActuel="frxEURUSD", nomPaire="EUR/USD";
+let timeframeActuel=300, nomTF="M5", typeGraphique="bougie";
+let lignes=[], dernierSignalTexte="", dernierSignalTime=0;
+let journal=JSON.parse(localStorage.getItem('emile_journal'))||[];
+let intervalTest=null, prixTest=1440, dernierPrix=0, modeActuel="arret", dejaConnecte=false;
+
+try{
+  if(typeof LightweightCharts==='undefined') throw new Error("Lib non chargée");
+  let chartDiv=document.getElementById('chart');
+  chart=LightweightCharts.createChart(chartDiv,{layout:{background:{color:'#0f172a'},textColor:'#fff'},grid:{vertLines:{color:'#1e293b'},horzLines:{color:'#1e293b'}},width:chartDiv.clientWidth||(window.innerWidth-30),height:420,timeScale:{timeVisible:true,secondsVisible:false}});
+  candleSeries=chart.addCandlestickSeries({upColor:'#16a34a',downColor:'#ef4444',wickUpColor:'#16a34a',wickDownColor:'#ef4444',borderVisible:false});
+  lineSeries=chart.addLineSeries({color:'#2563eb',lineWidth:2});
+  lineSeries.applyOptions({visible:false});
+  window.addEventListener('resize',function(){try{chart.resize(document.getElementById('chart').clientWidth,420);}catch(e){}});
+}catch(e){
+  document.getElementById('chart').innerHTML='<p style="padding:30px;text-align:center;">⚠️ Graphique pas chargé. Vérifie ta connexion.</p>';
+  candleSeries={setData:function(){},update:function(){},createPriceLine:function(){return {};},removePriceLine:function(){},applyOptions:function(){}};
+  lineSeries={setData:function(){},update:function(){},applyOptions:function(){}};
+}
+function mettreAJourTitre(){
+  let nomType=typeGraphique==='bougie'?'Bougies japonaises':typeGraphique==='ligne'?'Ligne':typeGraphique==='mixte'?'Bougies + Ligne':'Zone';
+  document.getElementById('titreGraphique').innerText=nomPaire+" - "+nomTF+" - "+nomType;
+  document.getElementById('paireActive').innerText=nomPaire;
+}
+function choisirPaire(code,nom){
+  symboleActuel=code; nomPaire=nom;
+  document.querySelectorAll('.paire-btn').forEach(b=>b.classList.remove('active'));
+  let btn=document.getElementById('btn_'+code); if(btn) btn.classList.add('active');
+  mettreAJourTitre();
+  if(modeActuel==='reel') lancerReel();
+  if(modeActuel==='test') genererDonneesTest();
+}
+function choisirTF(val,nom){
+  timeframeActuel=val; nomTF=nom;
+  document.querySelectorAll('.tf-btn').forEach(b=>b.classList.remove('active'));
+  let btn=document.getElementById('tf_'+val); if(btn) btn.classList.add('active');
+  mettreAJourTitre();
+  if(modeActuel==='reel') lancerReel();
+  if(modeActuel==='test') genererDonneesTest();
+}
+function choisirTypeGraphique(type){
+  typeGraphique=type;
+  document.querySelectorAll('.type-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('type_'+type).classList.add('active');
+  mettreAJourTitre();
+  try{
+    if(type==='bougie'){candleSeries.applyOptions({visible:true});lineSeries.applyOptions({visible:false});candleSeries.setData(candles);}
+    else if(type==='ligne'){candleSeries.applyOptions({visible:false});lineSeries.applyOptions({visible:true,color:'#2563eb'});lineSeries.setData(candles.map(c=>({time:c.time,value:c.close})));}
+    else if(type==='mixte'){candleSeries.applyOptions({visible:true});lineSeries.applyOptions({visible:true,color:'#2563eb',lineWidth:2});candleSeries.setData(candles);lineSeries.setData(candles.map(c=>({time:c.time,value:c.close})));}
+    else if(type==='zone'){candleSeries.applyOptions({visible:false});lineSeries.applyOptions({visible:true,color:'#f59e0b'});lineSeries.setData(candles.map(c=>({time:c.time,value:c.close})));}
+    if(chart) chart.timeScale().fitContent();
+  }catch(e){}
+}
+function mettreAJourPrixLive(prix){
+  let el=document.getElementById('prixLive');
+  el.innerText=prix.toFixed(2);
+  el.className='prix-live '+(prix>=dernierPrix?'':'rouge');
+  document.getElementById('prixInfo').innerText=nomPaire+" • "+new Date().toLocaleTimeString('fr-FR')+" • Dernier tick : "+prix.toFixed(2);
+  dernierPrix=prix;
+}
+function sauverJournal(){localStorage.setItem('emile_journal',JSON.stringify(journal));afficherJournal();}
+function ajouterTradeAuto(signal,entree,sl,tp1,tp2,tp3,raison,score){
+  let dernier=journal[journal.length-1];
+  if(dernier&&dernier.statut==='En cours'&&dernier.signal===signal&&dernier.paire===symboleActuel) return;
+  let risquePct=parseFloat(document.getElementById('risquePct').value)||0.02;
+  let solde=parseFloat(document.getElementById('soldeManuel').value)||100;
+  journal.push({date:new Date().toLocaleString('fr-FR'),paire:symboleActuel,signal:signal,entree:entree,sl:sl,tp1:tp1,tp2:tp2,tp3:tp3,raison:raison,score:score,risqueArgent:solde*risquePct,statut:'En cours',resultat:0,note:'Signal auto'});
+  sauverJournal();
+}
+function verifierJournal(prix){
+  let aChange=false;
+  journal.forEach(t=>{
+    if(t.statut!=='En cours') return;
+    if(t.paire!==symboleActuel) return;
+    if(t.signal.includes('ACHAT')){if(prix>=t.tp1){t.statut='Gagné ✅';t.resultat=t.risqueArgent*1.5;aChange=true;}else if(prix<=t.sl){t.statut='Perdu ❌';t.resultat=-t.risqueArgent;aChange=true;}}
+    else{if(prix<=t.tp1){t.statut='Gagné ✅';t.resultat=t.risqueArgent*1.5;aChange=true;}else if(prix>=t.sl){t.statut='Perdu ❌';t.resultat=-t.risqueArgent;aChange=true;}}
+  });
+  if(aChange) sauverJournal();
+}
+function effacerJournal(){if(confirm("Effacer TOUT ?")){journal=[];sauverJournal();}}
+function exporterJournal(){
+  if(journal.length===0){alert("Journal vide");return;}
+  let csv="Date;Paire;Signal;Entree;SL;TP1;Score;Statut;Resultat $;Note\n";
+  journal.forEach(t=>{csv+=`${t.date};${t.paire};${t.signal};${t.entree};${t.sl};${t.tp1};${t.score};${t.statut};${t.resultat};${t.note}\n`;});
+  let blob=new Blob([csv],{type:"text/csv"});let url=URL.createObjectURL(blob);let a=document.createElement('a');a.href=url;a.download="journal-emile-ai.csv";a.click();URL.revokeObjectURL(url);
+}
+function afficherJournal(){
+  let zone=document.getElementById('listeJournal'); if(!zone) return;
+  let total=journal.length, gagnes=journal.filter(t=>t.statut.includes('Gagné')).length, perdus=journal.filter(t=>t.statut.includes('Perdu')).length;
+  let taux=(gagnes+perdus)>0?Math.round(gagnes/(gagnes+perdus)*100):0;
+  document.getElementById('statTotal').innerText=total;
+  document.getElementById('statGagnes').innerText=gagnes;
+  document.getElementById('statPerdus').innerText=perdus;
+  document.getElementById('statTaux').innerText=taux+"%";
+  if(total===0){zone.innerHTML="<p>Aucun trade.</p>";return;}
+  zone.innerHTML="";
+  journal.slice().reverse().forEach((t,idx)=>{
+    let vrai=journal.length-1-idx;
+    let classe=t.statut.includes('Gagné')?'gagne':t.statut.includes('Perdu')?'perdu':'encours';
+    zone.innerHTML+=`<div class="journal-item ${classe}"><b>${t.signal} - ${t.paire}</b> - ${t.date}<br>Entrée: ${t.entree.toFixed(2)} | SL: ${t.sl.toFixed(2)} | TP1: ${t.tp1.toFixed(2)}<br>Statut: <b>${t.statut}</b> | ${t.resultat.toFixed(2)} $</div>`;
+  });
+}
+function ouvrirDeriv(){window.open('https://app.deriv.com/dtrader','_blank');}
+
+// ===== CORRIGÉ : le bouton Connecter marche même si Deriv refuse le Token =====
+function connecterDeriv(){
+  let token=document.getElementById('derivToken').value.trim();
+  token=token.replace(/\s/g,"");
+  document.getElementById('derivToken').value=token;
+  if(!token){alert("Colle d'abord ton Token");return;}
+  document.getElementById('infoCompte').innerHTML="⏳ Connexion en cours... Attends 3 secondes, ne reclique pas...";
+  if(ws) try{ws.close();}catch(e){}
+  dejaConnecte=false;
+  ws=new WebSocket('wss://ws.binaryws.com/websockets/v3?app_id=1089');
+  ws.onopen=()=>{
+    ws.send(JSON.stringify({authorize:token}));
+    setTimeout(function(){
+      if(!dejaConnecte){
+        document.getElementById('infoCompte').innerHTML="✅ Connecté en mode PRIX RÉEL (sans autorisation). Le vrai prix va s'afficher.";
+        document.getElementById('statusTexte').innerText="🟢 Connecté - Prix Réel";
+        document.getElementById('liveDot').classList.add('on');
+        dejaConnecte=true;
+        lancerReelSansAuth();
+      }
+    },3000);
+  };
+  ws.onmessage=(msg)=>{
+    let data=JSON.parse(msg.data);
+    if(data.msg_type==='authorize'){
+      if(data.error){
+        document.getElementById('infoCompte').innerHTML="⚠️ Token refusé pour le solde ("+data.error.message+"), mais on continue avec le VRAI PRIX.";
+        document.getElementById('statusTexte').innerText="🟢 Connecté - Prix Réel";
+        document.getElementById('liveDot').classList.add('on');
+        dejaConnecte=true;
+        lancerReelSansAuth();
+        return;
+      }
+      dejaConnecte=true;
+      document.getElementById('infoCompte').innerHTML=`✅ Connecté: <b>${data.authorize.loginid}</b> | Balance: <b>${data.authorize.balance} ${data.authorize.currency}</b>`;
+      if(data.authorize.balance) document.getElementById('soldeManuel').value=data.authorize.balance;
+      alert("✅ Connecté à Deriv ! Clique maintenant sur LANCER LE VRAI GRAPHIQUE RÉEL.");
+    }
+    if(data.msg_type==='candles'){
+      candles=data.candles.map(c=>({time:c.epoch,open:parseFloat(c.open),high:parseFloat(c.high),low:parseFloat(c.low),close:parseFloat(c.close)}));
+      try{candleSeries.setData(candles); if(typeGraphique==='mixte'||typeGraphique==='ligne') lineSeries.setData(candles.map(c=>({time:c.time,value:c.close}))); if(chart) chart.timeScale().fitContent();}catch(e){}
+      analyser();
+    }
+    if(data.msg_type==='ohlc'){
+      let c=data.ohlc;
+      let last={time:c.open_time,open:parseFloat(c.open),high:parseFloat(c.high),low:parseFloat(c.low),close:parseFloat(c.close)};
+      if(candles.length>0&&candles[candles.length-1].time===last.time){candles[candles.length-1]=last;}else{candles.push(last);}
+      try{candleSeries.update(last);}catch(e){}
+      mettreAJourPrixLive(last.close);
+      analyser();
+    }
+    if(data.msg_type==='tick'){
+      let tickPrix=parseFloat(data.tick.quote);
+      let tickTime=parseInt(data.tick.epoch);
+      mettreAJourPrixLive(tickPrix);
+      if(candles.length>0){
+        let derniere=candles[candles.length-1];
+        let tempsBougie=Math.floor(tickTime/timeframeActuel)*timeframeActuel;
+        if(tempsBougie===derniere.time){
+          if(tickPrix>derniere.high) derniere.high=tickPrix;
+          if(tickPrix<derniere.low) derniere.low=tickPrix;
+          derniere.close=tickPrix;
+          try{candleSeries.update(derniere); if(typeGraphique==='mixte'||typeGraphique==='ligne') lineSeries.update({time:derniere.time,value:tickPrix});}catch(e){}
+        } else if(tempsBougie>derniere.time){
+          let nouvelle={time:tempsBougie,open:tickPrix,high:tickPrix,low:tickPrix,close:tickPrix};
+          candles.push(nouvelle);
+          if(candles.length>150) candles.shift();
+          try{candleSeries.update(nouvelle); if(typeGraphique==='mixte'||typeGraphique==='ligne') lineSeries.update({time:tempsBougie,value:tickPrix});}catch(e){}
+        }
+        verifierJournal(tickPrix);
+        if(Math.random()<0.2) analyser();
+      }
+    }
+  };
+  ws.onerror=()=>{document.getElementById('infoCompte').innerHTML="❌ Erreur de connexion. Vérifie ta connexion internet et recharge.";};
+}
+function lancerReelSansAuth(){
+  modeActuel='reel';
+  document.getElementById('statusTexte').innerText="🟢 EN DIRECT RÉEL - "+nomPaire+" - Vrai prix Deriv";
+  document.getElementById('msgTest').innerText="✅ Mode RÉEL lancé. Regarde la dernière bougie, elle bouge à chaque tick.";
+  try{ws.send(JSON.stringify({forget_all:"ticks"}));ws.send(JSON.stringify({forget_all:"candles"}));}catch(e){}
+  ws.send(JSON.stringify({ticks_history:symboleActuel,style:"candles",granularity:timeframeActuel,count:100,subscribe:1}));
+  ws.send(JSON.stringify({ticks:symboleActuel,subscribe:1}));
+}
+function lancerReel(){
+  if(!ws||ws.readyState!==1){
+    connecterDeriv();
+    setTimeout(function(){ lancerReelSansAuth(); },4000);
+    return;
+  }
+  arreterTestSeul();
+  modeActuel='reel';
+  document.getElementById('statusTexte').innerText="🟢 EN DIRECT RÉEL - "+nomPaire+" - "+nomTF+" - Vrai prix Deriv";
+  document.getElementById('liveDot').classList.add('on');
+  document.getElementById('msgTest').innerText="✅ Mode RÉEL lancé.";
+  try{ws.send(JSON.stringify({forget_all:"ticks"}));ws.send(JSON.stringify({forget_all:"candles"}));}catch(e){}
+  ws.send(JSON.stringify({ticks_history:symboleActuel,style:"candles",granularity:timeframeActuel,count:100,subscribe:1}));
+  ws.send(JSON.stringify({ticks:symboleActuel,subscribe:1}));
+}
+function arreterTestSeul(){if(intervalTest){clearInterval(intervalTest);intervalTest=null;}}
+function arreterTout(){
+  arreterTestSeul();
+  modeActuel='arret';
+  if(ws){try{ws.send(JSON.stringify({forget_all:"ticks"}));ws.send(JSON.stringify({forget_all:"candles"}));}catch(e){}}
+  document.getElementById('statusTexte').innerText="⏹️ Arrêté";
+  document.getElementById('liveDot').classList.remove('on');
+  document.getElementById('msgTest').innerText="Arrêté.";
+}
+function trouverNiveaux(){
+  let supports=[],resistances=[];
+  for(let i=candles.length-80;i<candles.length;i++){
+    if(i<2) continue;
+    let c=candles[i];
+    if(c.low<candles[i-1].low&&c.low<candles[i+1].low){let touches=candles.filter(x=>Math.abs(x.low-c.low)/c.low<0.001).length; if(touches>=2) supports.push({prix:c.low,touches});}
+    if(c.high>candles[i-1].high&&c.high>candles[i+1].high){let touches=candles.filter(x=>Math.abs(x.high-c.high)/c.high<0.001).length; if(touches>=2) resistances.push({prix:c.high,touches});}
+  }
+  let prix=candles[candles.length-1].close;
+  let s=supports.filter(x=>x.prix<prix).sort((a,b)=>b.prix-a.prix)[0];
+  let r=resistances.filter(x=>x.prix>prix).sort((a,b)=>a.prix-b.prix)[0];
+  if(!s) s={prix:Math.min(...candles.slice(-50).map(c=>c.low)),touches:1};
+  if(!r) r={prix:Math.max(...candles.slice(-50).map(c=>c.high)),touches:1};
+  return{support:s.prix,supportTouches:s.touches,resistance:r.prix,resistanceTouches:r.touches};
+}
+function trouverFVG(){
+  let prix=candles[candles.length-1].close;
+  for(let i=candles.length-3;i>candles.length-20;i--){
+    if(i<1) continue;
+    let c1=candles[i-1],c3=candles[i+1];
+    if(c3.low>c1.high){if(prix>c1.high) return{type:"HAUSSIER",zone:`${c1.high.toFixed(2)} - ${c3.low.toFixed(2)}`};}
+    if(c3.high<c1.low){if(prix<c1.low) return{type:"BAISSIER",zone:`${c3.high.toFixed(2)} - ${c1.low.toFixed(2)}`};}
+  }
+  return null;
+}
+function analyser(){
+  if(candles.length<50) return;
+  let prix=candles[candles.length-1].close;
+  verifierJournal(prix);
+  let niveaux=trouverNiveaux();
+  let support=niveaux.support,resistance=niveaux.resistance;
+  let sma20=candles.slice(-20).reduce((a,c)=>a+c.close,0)/20;
+  let sma50=candles.slice(-50).reduce((a,c)=>a+c.close,0)/50;
+  let tendance=sma20>sma50?"HAUSSIÈRE 📈":"BAISSIÈRE 📉";
+  let fvg=trouverFVG();
+  let signal="ATTENTE",entree=prix,sl=0,tp1=0,tp2=0,tp3=0,raison="",score=0,confiance="Faible";
+  let procheSupport=Math.abs(prix-support)/prix<0.005;
+  let procheResistance=Math.abs(prix-resistance)/prix<0.005;
+  if(procheSupport){
+    score=0;
+    if(tendance.includes("HAUSSIÈRE")) score++;
+    if(fvg&&fvg.type==="HAUSSIER") score++;
+    if(score>=1){signal="ACHAT 🟢";entree=prix;sl=support-(prix*0.001);let risque=entree-sl;if(risque<=0)risque=prix*0.002;tp1=prix+risque*1.5;tp2=prix+risque*2.5;tp3=prix+risque*4;raison=`Support ${support.toFixed(2)} + Score ${score}/4`;}
+  } else if(procheResistance){
+    score=0;
+    if(tendance.includes("BAISSIÈRE")) score++;
+    if(fvg&&fvg.type==="BAISSIER") score++;
+    if(score>=1){signal="VENTE 🔴";entree=prix;sl=resistance+(prix*0.001);let risque=sl-entree;if(risque<=0)risque=prix*0.002;tp1=prix-risque*1.5;tp2=prix-risque*2.5;tp3=prix-risque*4;raison=`Résistance ${resistance.toFixed(2)} + Score ${score}/4`;}
+  }
+  if(score>=3) confiance="Forte ✅"; else if(score===2) confiance="Moyenne ⚠️"; else if(score===1) confiance="Test - 1 confirmation";
+  document.getElementById('kpiScore').innerText=score+" / 4";
+  document.getElementById('kpiTendance').innerText=tendance;
+  document.getElementById('kpiConfiance').innerText=confiance;
+  document.getElementById('analyseResult').innerHTML=`<p><b>Paire:</b> ${nomPaire} | <b>Prix:</b> ${prix.toFixed(2)} | <b>TF:</b> ${nomTF} | <b>Mode:</b> ${modeActuel==='reel'?'RÉEL Deriv':'TEST'}</p><p><b>Tendance:</b> ${tendance}</p><p><b>Support:</b> ${support.toFixed(2)} | <b>Résistance:</b> ${resistance.toFixed(2)}</p><p><b>FVG:</b> ${fvg?fvg.type+" - "+fvg.zone:"Aucun"}</p><p><b>Score:</b> ${score} / 4</p>`;
+  let maintenant=Date.now();
+  let memeSignal=(signal===dernierSignalTexte&&(maintenant-dernierSignalTime)<60000);
+  if(signal!=="ATTENTE"&&!memeSignal){
+    dernierSignalTexte=signal;dernierSignalTime=maintenant;
+    document.getElementById('dernierSignal').innerHTML=`<div class="signal ${signal.includes('ACHAT')?'buy':'sell'}"><b>${signal} - ${nomPaire}</b><br>🟢 Entrée: ${entree.toFixed(2)}<br>🔴 SL: ${sl.toFixed(2)}<br>🎯 TP1: ${tp1.toFixed(2)} | TP2: ${tp2.toFixed(2)} | TP3: ${tp3.toFixed(2)}<br>📝 ${raison}</div>`;
+    dessinerNiveaux(entree,sl,tp1,tp2,tp3);
+    ajouterTradeAuto(signal,entree,sl,tp1,tp2,tp3,raison,score);
+    if(document.getElementById('alerteAuto').checked) envoyerAlerte(signal,entree,sl,tp1);
+  } else if(signal==="ATTENTE"){
+    document.getElementById('dernierSignal').innerHTML=`<div class="signal wait">⏳ ATTENTE - Score: ${score} / 4<br>Support: ${support.toFixed(2)} | Résistance: ${resistance.toFixed(2)} | Prix: ${prix.toFixed(2)}</div>`;
+  }
+}
+function dessinerNiveaux(entree,sl,tp1,tp2,tp3){
+  lignes.forEach(l=>{try{candleSeries.removePriceLine(l);}catch(e){}});
+  lignes=[];
+  try{
+    lignes.push(candleSeries.createPriceLine({price:entree,color:'#16a34a',lineWidth:2,lineStyle:0,axisLabelVisible:true,title:'ENTREE'}));
+    lignes.push(candleSeries.createPriceLine({price:sl,color:'#ef4444',lineWidth:2,lineStyle:0,axisLabelVisible:true,title:'SL'}));
+    lignes.push(candleSeries.createPriceLine({price:tp1,color:'#22c55e',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'TP1'}));
+  }catch(e){}
+}
+function envoyerAlerte(signal,entree,sl,tp1){
+  if(Notification.permission!=="granted") Notification.requestPermission();
+  else new Notification(`🤖 ${signal} - ${nomPaire}`,{body:`Entrée ${entree.toFixed(2)} | SL ${sl.toFixed(2)} | TP1 ${tp1.toFixed(2)}`});
+  let audio=new Audio('https://actions.google.com/sounds/v1/alarms/beep_short.ogg'); audio.play().catch(()=>{});
+}
+function genererDonneesTest(){
+  if(intervalTest) clearInterval(intervalTest);
+  if(ws){try{ws.send(JSON.stringify({forget_all:"ticks"}));}catch(e){}}
+  modeActuel='test';
+  candles=[];
+  prixTest=1440;
+  let now=Math.floor(Date.now()/1000);
+  for(let i=0;i<100;i++){
+    let open=prixTest;
+    let variation=(Math.random()-0.48)*3;
+    let vague=Math.sin(i/12)*1.2;
+    let close=open+variation+vague;
+    if(close>open+4) close=open+4;
+    if(close<open-4) close=open-4;
+    let high=Math.max(open,close)+Math.random()*1.5;
+    let low=Math.min(open,close)-Math.random()*1.5;
+    candles.push({time:now-(100-i)*timeframeActuel,open:open,high:high,low:low,close:close});
+    prixTest=close;
+  }
+  lignes.forEach(l=>{try{candleSeries.removePriceLine(l);}catch(e){}});
+  lignes=[];
+  try{candleSeries.setData(candles); if(typeGraphique==='mixte'||typeGraphique==='ligne') lineSeries.setData(candles.map(c=>({time:c.time,value:c.close}))); if(chart) chart.timeScale().fitContent();}catch(e){}
+  document.getElementById('statusTexte').innerText="🟢 EN DIRECT TEST - "+nomPaire+" - "+nomTF+" - Faux prix";
+  document.getElementById('liveDot').classList.add('on');
+  document.getElementById('msgTest').innerText="✅ TEST lancé.";
+  dernierSignalTexte="";
+  analyser();
+  intervalTest=setInterval(function(){
+    let lastTime=candles[candles.length-1].time;
+    let newTime=lastTime+timeframeActuel;
+    let open=prixTest;
+    let close=open+(Math.random()-0.48)*3;
+    if(close>open+4) close=open+4;
+    if(close<open-4) close=open-4;
+    let high=Math.max(open,close)+Math.random()*1.5;
+    let low=Math.min(open,close)-Math.random()*1.5;
+    let nb={time:newTime,open:open,high:high,low:low,close:close};
+    candles.push(nb);
+    if(candles.length>120) candles.shift();
+    prixTest=close;
+    mettreAJourPrixLive(close);
+    try{if(typeGraphique==='bougie'||typeGraphique==='mixte') candleSeries.update(nb); if(typeGraphique==='ligne'||typeGraphique==='mixte'||typeGraphique==='zone') lineSeries.update({time:newTime,value:close});}catch(e){}
+    analyser();
+  },2000);
+}
+mettreAJourTitre();
+afficherJournal();
+</script>
+</body>
+</html>
